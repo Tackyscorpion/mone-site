@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nvDKxY0W9/nhxA8oUB9GXAd8dgHlIxpcHZn+wktmsMg='; style-src 'unsafe-inline'; connect-src https://phpnyjqkagmpomwafugh.supabase.co; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>Tally office</title>
+<style>
+:root {
+  --bg: #f6f6f3; --card: #ffffff; --ink: #16181d; --muted: #6b6f78; --line: #e4e4df;
+  --accent: #2f6fde; --good: #1f8a4c; --warn: #b45309;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0f1013; --card: #191b20; --ink: #eceef2; --muted: #9aa0ab; --line: #2a2d34;
+          --accent: #6ea0ff; --good: #4cc27f; --warn: #f0a24a; }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 15px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+       padding: max(16px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
+main { max-width: 760px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+h1 { font-size: 22px; margin: 0; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 22px 0 8px; font-weight: 600; }
+.who { color: var(--muted); font-size: 13px; display: flex; gap: 10px; align-items: baseline; }
+#status { color: var(--muted); font-size: 13px; }
+.msg { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+form.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; max-width: 360px;
+            display: grid; gap: 10px; }
+form.card label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+input, select { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+button { font: inherit; font-size: 14px; color: var(--ink); background: var(--card); border: 1px solid var(--line);
+         border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+button:disabled { opacity: .5; cursor: default; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+.tile .label { color: var(--muted); font-size: 12px; }
+.tile .value { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.tile .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.sparks { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.spark { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.spark .top { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.spark .top b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.spark svg { display: block; width: 100%; height: 44px; margin-top: 6px; }
+.spark .line { fill: none; stroke: var(--accent); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.spark .area { fill: var(--accent); opacity: .12; }
+.spark .base { stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.tablewrap { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+tr:last-child td { border-bottom: 0; }
+td.wrap { white-space: normal; min-width: 160px; color: var(--muted); }
+.st-answered { color: var(--good); } .st-missed { color: var(--warn); }
+.note { color: var(--muted); font-size: 12px; margin-top: 18px; }
+.msg button { margin-top: 10px; display: block; }
+.tabs { display: flex; gap: 6px; margin-bottom: 4px; }
+.tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.controls { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+#signin-msg { min-height: 1.4em; color: var(--muted); font-size: 13px; margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <section id="signin">
+    <header><h1>Tally office</h1></header>
+    <form class="card" id="pw-form" novalidate>
+      <label>Email <input id="email" type="email" autocomplete="username" required></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary" id="pw-go">Continue</button>
+    </form>
+    <form class="card" id="code-form" novalidate hidden>
+      <label>Code from your authenticator <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+      <button type="submit" class="primary" id="code-go">Sign in</button>
+      <button type="button" id="restart">Start over</button>
+    </form>
+    <p id="signin-msg" role="status" aria-live="polite"></p>
+  </section>
+  <section id="office" hidden>
+    <header>
+      <h1>Tally office</h1>
+      <div class="who"><span id="admin-email"></span><button type="button" id="signout">Sign out</button></div>
+    </header>
+    <nav class="tabs" aria-label="Sections">
+      <button type="button" id="tab-health" aria-pressed="true">Health</button>
+      <button type="button" id="tab-errors" aria-pressed="false">Errors</button>
+    </nav>
+    <label class="controls" id="internal-row"><input type="checkbox" id="internal"> Include test and internal accounts</label>
+    <label class="controls" id="days-row" hidden>Last
+      <select id="days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option></select>
+    </label>
+    <div id="status" role="status" aria-live="polite"></div>
+    <div id="app"></div>
+    <p class="note" id="note-health">Days run on Dubai time; call days are each person's own day. MRR is an estimate at US list price before Apple's cut; Apple's real proceeds come later. Deleted accounts drop out of every number except "accounts deleted".</p>
+    <p class="note" id="note-errors" hidden>Rings that never reached the phone, and post-call saves that failed, by the call's scheduled time. Newest first, at most 100 each.</p>
+  </section>
+</main>
+<script>
+(function () {
+  "use strict";
+  var nativeFetch = window.fetch.bind(window);
+  // Framed by another site, the page does nothing: no clickjacking of its buttons (Pages sends no
+  // X-Frame-Options, and a meta CSP can't carry frame-ancestors).
+  if (window.top !== window.self) return;
+  // The page calls only nativeFetch, captured above before any other script can run, so nothing that
+  // replaces window.fetch later ever sees the bearer. The session is this one variable: never stored,
+  // never in the URL, gone when the tab closes. Nothing refreshes it: an expired session gets a
+  // 404 from the function, and the page asks for the password and code again.
+  var BASE = "https://phpnyjqkagmpomwafugh.supabase.co";
+  var ENDPOINT = BASE + "/functions/v1/backoffice";
+  var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBocG55anFrYWdtcG9td2FmdWdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzMzI4MTcsImV4cCI6MjEwMzkwODgxN30.Y4LjZteCctfJKi0OFH0yOByaHJwVGcSJDKfhDz93_DA";
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  var token = null;
+  var epoch = 0;      // bumped on every sign-in and sign-out; an answer from an older session is dropped
+  var pending = null; // between password and code: { aal1, factor }
+
+  function $(id) { return document.getElementById(id); }
+  var signinEl = $("signin"), officeEl = $("office"), pwForm = $("pw-form"), codeForm = $("code-form");
+  var emailIn = $("email"), pwIn = $("password"), codeIn = $("code"), signinMsg = $("signin-msg");
+  var app = $("app"), statusEl = $("status");
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text !== undefined && text !== null) e.textContent = String(text);
+    return e;
+  }
+  function message(text) { app.replaceChildren(el("div", "msg", text)); }
+
+  var OFFLINE = { offline: true }, SIGNED_OUT = { signedOut: true };
+  // Only messages the page wrote itself are shown; anything else reads as a generic failure.
+  function said(text) { var e = new Error(text); e.said = true; return e; }
+  function parse(t) { try { return t ? JSON.parse(t) : null; } catch (e) { return null; } }
+
+  function request(url, headers, body) {
+    var ctl = new AbortController();
+    var timer = setTimeout(function () { ctl.abort(); }, 20000);
+    return nativeFetch(url, {
+      method: "POST", headers: headers, body: JSON.stringify(body),
+      cache: "no-store", credentials: "omit", referrerPolicy: "no-referrer", signal: ctl.signal
+    }).then(function (r) {
+      return r.text().then(function (t) { return { status: r.status, json: parse(t) }; });
+    }).then(function (res) { clearTimeout(timer); return res; },
+            function () { clearTimeout(timer); throw OFFLINE; });
+  }
+  function auth(path, body, bearer) {
+    var h = { apikey: ANON, "Content-Type": "application/json" };
+    if (bearer) h.Authorization = "Bearer " + bearer;
+    return request(BASE + "/auth/v1/" + path, h, body);
+  }
+  // Every function request goes through here. A 404 is the gate saying no (expired, not aal2, not
+  // an admin): the session is dropped and the sign-in form comes back.
+  function post(body) {
+    if (!token) return Promise.reject(SIGNED_OUT);
+    var mine = epoch;
+    return request(ENDPOINT, { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body)
+      .then(function (res) {
+        if (mine !== epoch) throw SIGNED_OUT;
+        if (res.status === 404) { wipe("Signed out. Sign in again."); throw SIGNED_OUT; }
+        return res;
+      });
+  }
+
+  function say(text) { signinMsg.textContent = text; }
+  function lock(on) { $("pw-go").disabled = on; $("code-go").disabled = on; }
+  function step(code) { pwForm.hidden = code; codeForm.hidden = !code; (code ? codeIn : emailIn).focus(); }
+  // Ends a half-done sign-in: the aal1 session is revoked, not left to expire.
+  function dropPending() {
+    if (pending) auth("logout", {}, pending.aal1).catch(function () {});
+    pending = null;
+  }
+  function wipe(text) {
+    token = null; epoch++;
+    dropPending();
+    app.replaceChildren(); statusEl.textContent = "";
+    $("admin-email").textContent = "";
+    officeEl.hidden = true; signinEl.hidden = false;
+    lock(false); step(false); say(text);
+  }
+  function failText(e, fallback) { return e === OFFLINE ? "Offline. Check the connection and try again." : (e && e.said ? e.message : fallback); }
+
+  function factorOf(user) {
+    var fs = user && Array.isArray(user.factors) ? user.factors : [];
+    for (var i = 0; i < fs.length; i++) {
+      var f = fs[i];
+      if (f && f.factor_type === "totp" && f.status === "verified" && UUID.test(String(f.id))) return String(f.id);
+    }
+    return null;
+  }
+
+  pwForm.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var email = emailIn.value.trim(), pw = pwIn.value;
+    pwIn.value = "";
+    if (!email || !pw) { say("Enter your email and password."); return; }
+    lock(true); say("Signing in…");
+    auth("token?grant_type=password", { email: email, password: pw }).then(function (r) {
+      if (r.status === 429) throw said("Too many tries. Wait a minute, then try again.");
+      if (r.status === 400) throw said("Wrong email or password.");
+      if (r.status !== 200 || !r.json || typeof r.json.access_token !== "string") throw said("Couldn't sign in.");
+      var factor = factorOf(r.json.user);
+      if (!factor) {
+        auth("logout", {}, r.json.access_token).catch(function () {});
+        throw said("This account has no authenticator. It can't open the office.");
+      }
+      pending = { aal1: r.json.access_token, factor: factor };
+      step(true); say("");
+    }).catch(function (e) { say(failText(e, "Couldn't sign in.")); }).then(function () { lock(false); });
+  });
+
+  codeForm.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var code = codeIn.value.replace(/\s/g, "");
+    codeIn.value = "";
+    if (!pending) { step(false); return; }
+    if (!/^\d{6}$/.test(code)) { say("Enter the 6-digit code from your authenticator."); return; }
+    var p = pending, base = "factors/" + p.factor;
+    lock(true); say("Checking the code…");
+    auth(base + "/challenge", {}, p.aal1).then(function (c) {
+      if (c.status === 429) throw said("Too many tries. Wait a minute, then try again.");
+      if (c.status !== 200 || !c.json || !UUID.test(String(c.json.id))) throw said("Couldn't check the code. Start over.");
+      return auth(base + "/verify", { challenge_id: String(c.json.id), code: code }, p.aal1);
+    }).then(function (v) {
+      if (v.status === 429) throw said("Too many tries. Wait a minute, then try again.");
+      if (v.status === 400 || v.status === 422) throw said("Wrong or expired code. Try the next one.");
+      if (v.status !== 200 || !v.json || typeof v.json.access_token !== "string") throw said("Couldn't check the code. Start over.");
+      pending = null;
+      token = v.json.access_token; epoch++;
+      return post({ op: "me" });
+    }).then(function (me) {
+      if (me.status !== 200 || !me.json || typeof me.json.email !== "string") throw said("Couldn't open the office.");
+      $("admin-email").textContent = me.json.email;
+      signinEl.hidden = true; officeEl.hidden = false; say("");
+      opened();
+    }).catch(function (e) {
+      if (e === SIGNED_OUT) { say("This account can't open the office."); return; }
+      if (token) { auth("logout", {}, token).catch(function () {}); wipe(""); }
+      say(failText(e, "Couldn't sign in."));
+    }).then(function () { lock(false); });
+  });
+
+  $("restart").addEventListener("click", function () { dropPending(); step(false); say(""); });
+  $("signout").addEventListener("click", function () {
+    var t = token;
+    wipe("Signed out.");
+    if (t) auth("logout", {}, t).catch(function () {});
+  });
+
+  // --- Health and Errors. Each view is one POST; an answer for a view no longer on screen is dropped.
+  var view = "health", days = 7;
+  var internalBox = $("internal"), daysSel = $("days");
+  function paintTabs() {
+    $("tab-health").setAttribute("aria-pressed", String(view === "health"));
+    $("tab-errors").setAttribute("aria-pressed", String(view === "errors"));
+    $("internal-row").hidden = view !== "health";
+    $("days-row").hidden = view !== "errors";
+    $("note-health").hidden = view !== "health";
+    $("note-errors").hidden = view !== "errors";
+  }
+  function setView(v) { if (v === view) return; view = v; paintTabs(); message("Loading…"); refresh(); }
+  $("tab-health").addEventListener("click", function () { setView("health"); });
+  $("tab-errors").addEventListener("click", function () { setView("errors"); });
+  internalBox.addEventListener("change", function () { refresh(); });
+  daysSel.addEventListener("change", function () { var v = Number(daysSel.value); days = v === 1 || v === 30 ? v : 7; refresh(); });
+  function viewKey() { return view === "health" ? "health:" + internalBox.checked : "errors:" + days; }
+  function viewBody() { return view === "health" ? { op: "health", include_internal: internalBox.checked } : { op: "errors", days: days }; }
+
+  function opened() { view = "health"; paintTabs(); message("Loading…"); refresh(); }
+
+  function finite(v) { if (v === null || v === undefined || v === "") return null; var n = Number(v); return isFinite(n) ? n : null; }
+  function num(v) { var n = finite(v); return n === null ? "–" : n.toLocaleString("en-US"); }
+  function pct(v) { var n = finite(v); return n === null ? "–" : Math.round(n * 100) + "%"; }
+  function usd(v) { var n = finite(v); return n === null ? "–" : "$" + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function str(v) { return v === null || v === undefined || v === "" ? "–" : String(v); }
+  function rows(v) { return Array.isArray(v) ? v.filter(function (r) { return r && typeof r === "object"; }) : []; }
+  function when(iso) {
+    var d = new Date(iso);
+    return iso && !isNaN(d) ? d.toLocaleString("en-GB", { timeZone: "Asia/Dubai", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "–";
+  }
+
+  function tile(label, value, sub) {
+    var t = el("div", "tile");
+    t.append(el("div", "label", label), el("div", "value", value));
+    if (sub) t.append(el("div", "sub", sub));
+    return t;
+  }
+  var SVG = "http://www.w3.org/2000/svg";
+  function svgEl(tag, attrs) {
+    var e = document.createElementNS(SVG, tag);
+    Object.keys(attrs).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function spark(label, values, fmt) {
+    var box = el("div", "spark"), top = el("div", "top");
+    var nums = values.map(function (v) { return finite(v) || 0; });
+    var total = nums.reduce(function (a, v) { return a + v; }, 0);
+    top.append(el("span", null, label + " · 30 days"), el("b", null, fmt(values.length ? values[values.length - 1] : null, total)));
+    box.append(top);
+    var w = 300, h = 44, n = nums.length;
+    var peak = Math.max.apply(null, nums.concat([0])), max = Math.max(peak, 1);
+    var svg = svgEl("svg", { viewBox: "0 0 " + w + " " + h, preserveAspectRatio: "none", role: "img",
+                             "aria-label": label + ", last 30 days, highest " + peak });
+    var pts = nums.map(function (v, i) {
+      return (n > 1 ? (i / (n - 1)) * w : w / 2).toFixed(1) + "," + (h - 2 - (v / max) * (h - 6)).toFixed(1);
+    });
+    svg.append(svgEl("line", { "class": "base", x1: "0", x2: String(w), y1: String(h - 1), y2: String(h - 1) }));
+    if (pts.length) {
+      svg.append(svgEl("polygon", { "class": "area", points: "0," + h + " " + pts.join(" ") + " " + w + "," + h }),
+                 svgEl("polyline", { "class": "line", points: pts.join(" ") }));
+    }
+    box.append(svg);
+    return box;
+  }
+  function table(headers, body) {
+    var wrap = el("div", "tablewrap"), t = el("table"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
+    headers.forEach(function (h) { var th = el("th", null, h); th.setAttribute("scope", "col"); hr.append(th); });
+    thead.append(hr);
+    body.forEach(function (r) {
+      var tr = el("tr");
+      r.forEach(function (c) { tr.append(el("td", c && c.cls ? c.cls : null, c && typeof c === "object" ? c.text : c)); });
+      tb.append(tr);
+    });
+    t.append(thead, tb);
+    wrap.append(t);
+    return wrap;
+  }
+  function statusCell(s, text) {
+    var cls = (s === "completed" || s === "dropped" || s === "in_progress") ? "st-answered"
+            : (s === "missed" || s === "missed_final" || s === "declined" || s === "push_failed") ? "st-missed" : null;
+    return { text: str(text), cls: cls };
+  }
+
+  function renderHealth(d) {
+    var h = d.headline && typeof d.headline === "object" ? d.headline : {};
+    var s = rows(d.series), out = [];
+    out.push(el("h2", null, "Today"));
+    var tiles = el("div", "tiles");
+    tiles.append(
+      tile("Paying", num(h.paying), num(h.cancelling) + " cancelling · " + num(h.complimentary) + " complimentary"),
+      tile("MRR, estimate (list price)", usd(h.mrr_usd), "USD, before Apple's cut"),
+      tile("Onboarded", num(h.customers), num(h.signups_total) + " signed up"),
+      tile("Calls answered", num(h.slots_answered_week), "this week, from Monday (" + num(h.calls_answered_week) + " calls)"),
+      tile("Answer rate", pct(h.slot_answer_rate_week), pct(h.slot_answer_rate_30d) + " over 30 days"),
+      tile("Active today", num(h.dau), num(h.wau) + " in 7 days · " + num(h.mau) + " in 30"),
+      tile("Churn, 30 days", pct(h.churn_30d), num(h.deletions_30d) + " accounts deleted")
+    );
+    out.push(tiles, el("h2", null, "Last 30 days"));
+    var sp = el("div", "sparks");
+    function col(k) { return s.map(function (r) { return r[k]; }); }
+    function sumFmt(last, total) { return num(total) + " total"; }
+    function lastFmt(last) { return num(last) + " today"; }
+    sp.append(spark("Signups", col("signups"), sumFmt), spark("Active people", col("active"), lastFmt),
+              spark("Calls answered", col("answered"), sumFmt), spark("Paying", col("paying"), lastFmt));
+    out.push(sp, el("h2", null, "Funnel, all time"));
+    out.push(table(["Signed up", "Onboarded", "Set up tasks", "First daily call"],
+      [[num(h.signups_total), num(h.customers), num(h.funnel_setup_completed), num(h.funnel_first_daily_call)]]));
+    var mrr = rows(d.mrr);
+    if (mrr.length) {
+      out.push(el("h2", null, "Plans, estimate (list price)"));
+      out.push(table(["Plan", "Paying", "Price", "MRR"], mrr.map(function (r) {
+        return [str(r.plan), num(r.paying_users), usd(r.usd_monthly), usd(r.mrr_usd)];
+      })));
+    }
+    var ret = rows(d.retention);
+    if (ret.length) {
+      out.push(el("h2", null, "Retention by onboarding week"));
+      out.push(table(["Week of", "People", "Week 1", "Week 2", "Week 4"], ret.map(function (r) {
+        function share(v) { return finite(v) === null ? "–" : num(v) + " (" + pct(finite(r.cohort_size) ? v / r.cohort_size : null) + ")"; }
+        return [str(r.cohort_week), num(r.cohort_size), share(r.active_w1), share(r.active_w2), share(r.active_w4)];
+      })));
+    }
+    var calls = rows(d.recent_calls);
+    out.push(el("h2", null, "Last 20 calls"));
+    out.push(calls.length ? table(["When", "Person", "Kind", "Outcome", "Length", "Marks"], calls.map(function (c) {
+      var kind = (c.coach_mode === "setup" ? "setup" : "daily") + (c.trigger === "manual" ? " · manual" : "");
+      var len = finite(c.duration_sec) ? Math.round(c.duration_sec / 6) / 10 + " min" : "–";
+      var outcome = c.status === "skipped" && c.skip_reason ? "skipped (" + String(c.skip_reason).replace("_", " ") + ")" : c.status;
+      return [when(c.scheduled_for), str(c.user_ref), kind, statusCell(c.status, outcome), len, str(c.post_call_state)];
+    })) : el("div", "msg", "No calls yet."));
+    if (d.purges_30d && finite(d.purges_30d.purges) > 0) {
+      out.push(el("p", "note", "Abandoned-onboarding purges in 30 days: " + num(d.purges_30d.purges) + "."));
+    }
+    app.replaceChildren.apply(app, out);
+  }
+
+  function renderErrors(d) {
+    var push = rows(d.push_failed), post = rows(d.post_call), cut = d.truncated && typeof d.truncated === "object" ? d.truncated : {};
+    var span = finite(d.days) === 1 ? "the last day" : "the last " + num(d.days) + " days";
+    var out = [el("h2", null, "Rings that failed to send")];
+    out.push(push.length ? table(["When", "Person", "Kind", "Call", "Attempt", "Error"], push.map(function (r) {
+      return [when(r.scheduled_for), str(r.ref), str(r.kind), str(r.coach_mode) + (r.trigger === "manual" ? " · manual" : ""),
+              num(r.attempt), { text: str(r.push_error), cls: "wrap" }];
+    })) : el("div", "msg", "None in " + span + "."));
+    if (cut.push_failed === true) out.push(el("p", "note", "Showing the newest 100."));
+    out.push(el("h2", null, "Post-call saves that failed"));
+    out.push(post.length ? table(["When", "Person", "Kind", "Call", "State", "Reason", "Tries", "Last error"], post.map(function (r) {
+      return [when(r.at || r.scheduled_for), str(r.ref), str(r.kind), str(r.coach_mode), { text: str(r.state), cls: "st-missed" },
+              str(r.reason), num(r.attempts), { text: str(r.last_error), cls: "wrap" }];
+    })) : el("div", "msg", "None in " + span + "."));
+    if (cut.post_call === true) out.push(el("p", "note", "Showing the newest 100."));
+    app.replaceChildren.apply(app, out);
+  }
+
+  function problem(text) {
+    var box = el("div", "msg", text), again = el("button", null, "Try again");
+    again.type = "button";
+    again.addEventListener("click", function () { message("Loading…"); refresh(); });
+    box.append(again);
+    app.replaceChildren(box);
+  }
+
+  var busy = false, again = false;
+  function refresh() {
+    if (!token) return;
+    if (busy) { again = true; return; }   // e.g. a tab or toggle changed mid-load: run once more after
+    busy = true;
+    var want = viewKey();
+    statusEl.textContent = "Updating…";
+    post(viewBody()).then(function (r) {
+      if (r.status === 400) throw said("The server refused the page's request: " + str(r.json && r.json.error));
+      if (r.status !== 200 || !r.json || typeof r.json !== "object") throw said("Couldn't load. The server had a problem.");
+      if (want !== viewKey()) return;
+      (view === "health" ? renderHealth : renderErrors)(r.json);
+      statusEl.textContent = "Updated " + when(r.json.as_of) + (view === "health" && r.json.include_internal === true ? " · with test and internal accounts" : "");
+    }).catch(function (e) {
+      if (e === SIGNED_OUT) return;
+      statusEl.textContent = "";
+      problem(failText(e, "Couldn't show this."));
+    }).then(function () {
+      busy = false;
+      if (again) { again = false; refresh(); }
+    });
+  }
+  setInterval(function () { if (document.visibilityState === "visible") refresh(); }, 5 * 60 * 1000);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "visible") refresh(); });
+
+  step(false);
+})();
+</script>
+</body>
+</html>
