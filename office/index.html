@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bTrE0eRm4Dp+IkiVt6Gu+/XBBVb1PEgbUNACb3vEnVw=' https://tackyscorpion.github.io/tally-site/office/calls.js https://tackyscorpion.github.io/tally-site/office/vendor/; style-src 'sha256-06MFa686UPvseSSgp4MiaOweEEUv5yCDAVqMKsUbKP8='; connect-src https://phpnyjqkagmpomwafugh.supabase.co wss://livekit.rtc.elevenlabs.io https://livekit.rtc.elevenlabs.io; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-mLsSg8w7R5Lxm1T1U71fAtb6gyW1Qmr0HblJPZUmFhI=' https://tackyscorpion.github.io/tally-site/office/calls.js https://tackyscorpion.github.io/tally-site/office/vendor/; style-src 'sha256-06MFa686UPvseSSgp4MiaOweEEUv5yCDAVqMKsUbKP8='; connect-src https://phpnyjqkagmpomwafugh.supabase.co wss://livekit.rtc.elevenlabs.io https://livekit.rtc.elevenlabs.io; media-src blob:; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex, nofollow">
@@ -552,14 +552,20 @@ table.days th .tag { display: flex; width: fit-content; margin: var(--s-1) auto 
   // calls.js (SRI) ran first; its global is frozen and can't be replaced, and is taken here before anything else runs.
   var OfficeCalls = window.OfficeCalls;
   // The page calls only nativeFetch, captured before the vendored SDK can ever load (calls.js, SRI-pinned, ran first
-  // and never touches fetch), so nothing that replaces window.fetch later ever sees the bearer. The session is this one variable: never stored,
-  // never in the URL, gone when the tab closes. Nothing refreshes it: an expired session gets a
-  // 404 from the function, and the page asks for the password and code again.
+  // and never touches fetch), so nothing that replaces window.fetch later ever sees the bearer. The access token is
+  // this one variable, never stored and never in the URL. The sign-in is remembered (asked for 8 Dec): the aal2
+  // session's refresh token is kept in localStorage under RT_KEY and nothing else, exchanged on load and whenever the
+  // access token is about to expire; any failure deletes it and shows sign-in. Trade-off: PHASE-1-page.md.
   var BASE = "https://phpnyjqkagmpomwafugh.supabase.co";
   var ENDPOINT = BASE + "/functions/v1/backoffice";
+  // The database is in Seoul; unpinned, the function runs elsewhere and every database hop crosses Asia.
+  var REGION = "ap-northeast-2";
+  var RT_KEY = "mone-office-rt";
   var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBocG55anFrYWdtcG9td2FmdWdoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgzMzI4MTcsImV4cCI6MjEwMzkwODgxN30.Y4LjZteCctfJKi0OFH0yOByaHJwVGcSJDKfhDz93_DA";
   var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var token = null;
+  var expiresAt = 0;  // ms; the access token is renewed a minute before this
+  var renewing = null;
   var epoch = 0;      // bumped on every sign-in and sign-out; an answer from an older session is dropped
   var pending = null; // between password and code: { aal1, factor }
 
@@ -600,13 +606,40 @@ table.days th .tag { display: flex; width: fit-content; margin: var(--s-1) auto 
   // an admin): the session is dropped and the sign-in form comes back.
   function post(body) {
     if (!token) return Promise.reject(SIGNED_OUT);
+    // Sent at once while the token is fresh: wipe's last call_event must leave before the session goes.
+    return Date.now() < expiresAt - 60000 ? send(body) : renew().then(function () { return send(body); });
+  }
+  function send(body) {
     var mine = epoch;
-    return request(ENDPOINT, { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body)
+    return request(ENDPOINT, { Authorization: "Bearer " + token, "Content-Type": "application/json", "x-region": REGION }, body)
       .then(function (res) {
         if (mine !== epoch) throw SIGNED_OUT;
         if (res.status === 404) { wipe("Signed out. Sign in again."); throw SIGNED_OUT; }
         return res;
       });
+  }
+
+  function isSession(s) { return !!s && typeof s.access_token === "string" && typeof s.refresh_token === "string"; }
+  // A GoTrue session answer: the access token in memory, its (rotated) refresh token under the one key.
+  function keep(s) {
+    token = s.access_token;
+    expiresAt = Date.now() + Number(s.expires_in) * 1000;
+    localStorage.setItem(RT_KEY, s.refresh_token);
+  }
+  // The kept refresh token, read afresh each time (another tab may have rotated it), for a new session. One at a
+  // time; any failure ends the session.
+  function renew() {
+    if (renewing) return renewing;
+    var mine = epoch;
+    renewing = auth("token?grant_type=refresh_token", { refresh_token: localStorage.getItem(RT_KEY) })
+      .catch(function () { return null; })
+      .then(function (r) {
+        renewing = null;
+        if (mine !== epoch) throw SIGNED_OUT;
+        if (!r || r.status !== 200 || !isSession(r.json)) { wipe("Signed out. Sign in again."); throw SIGNED_OUT; }
+        keep(r.json);
+      });
+    return renewing;
   }
 
   // Progress and "Signed out." read plain; anything else is an error and reads in red.
@@ -624,6 +657,7 @@ table.days th .tag { display: flex; width: fit-content; margin: var(--s-1) auto 
   function wipe(text) {
     calls.reset();   // first: a live call's `ended` goes out while the session still holds
     token = null; epoch++;
+    expiresAt = 0; localStorage.removeItem(RT_KEY);
     dropPending();
     resetViews(); app.replaceChildren(); statusEl.textContent = "";
     $("admin-email").textContent = ""; $("signed-at").textContent = "";
@@ -683,15 +717,10 @@ table.days th .tag { display: flex; width: fit-content; margin: var(--s-1) auto 
     }).then(function (v) {
       if (v.status === 429) throw said("Too many tries. Wait a minute, then try again.");
       if (v.status === 400 || v.status === 422) throw said("Wrong or expired code. Try the next one.");
-      if (v.status !== 200 || !v.json || typeof v.json.access_token !== "string") throw said("Couldn't check the code. Start over.");
+      if (v.status !== 200 || !isSession(v.json)) throw said("Couldn't check the code. Start over.");
       pending = null;
-      token = v.json.access_token; epoch++;
-      return post({ op: "me" });
-    }).then(function (me) {
-      if (me.status !== 200 || !me.json || typeof me.json.email !== "string") throw said("Couldn't open the office.");
-      $("admin-email").textContent = me.json.email;
-      signinEl.hidden = true; officeEl.hidden = false; say("");
-      opened();
+      keep(v.json); epoch++;
+      return enter();
     }).catch(function (e) {
       if (e === SIGNED_OUT) { say("This account can't open the office."); return; }
       if (token) { auth("logout", {}, token).catch(function () {}); wipe(""); }
@@ -699,11 +728,36 @@ table.days th .tag { display: flex; width: fit-content; margin: var(--s-1) auto 
     }).then(function () { lock(false); });
   });
 
+  // `me` and the dashboard go out together: opening the office is one round trip, not two. A refused `me` wipes the
+  // session, and the dashboard's answers, now from an older epoch, are dropped.
+  function enter() {
+    var asked = post({ op: "me" });
+    opened();
+    return asked.then(function (me) {
+      if (me.status !== 200 || !me.json || typeof me.json.email !== "string") throw said("Couldn't open the office.");
+      $("admin-email").textContent = me.json.email;
+      signinEl.hidden = true; officeEl.hidden = false; say("");
+    });
+  }
+  // A remembered sign-in: the kept refresh token opens the office with no password or code.
+  function resume() {
+    lock(true); say("Signing in…");
+    renew().then(function () { epoch++; return enter(); }).catch(function (e) {
+      if (e === SIGNED_OUT) return;   // wipe has said why
+      if (token) { auth("logout", {}, token).catch(function () {}); wipe(""); }
+      say(failText(e, "Couldn't sign in."));
+    }).then(function () { lock(false); });
+  }
+
   $("restart").addEventListener("click", function () { dropPending(); step(false); say(""); });
   $("signout").addEventListener("click", function () {
-    var t = token;
-    wipe("Signed out.");
-    if (t) auth("logout", {}, t).catch(function () {});
+    // An expired token can't log out: renew first, so the kept refresh token is revoked on the server, not just
+    // forgotten here. A failed renewal has already wiped the session.
+    (Date.now() < expiresAt - 60000 ? Promise.resolve() : renew()).then(function () {
+      var t = token;
+      wipe("Signed out.");
+      if (t) auth("logout", {}, t).catch(function () {});
+    }).catch(function () { say("Signed out."); });
   });
 
   // --- Views. The dashboard refreshes itself; Users loads on demand; a user, call transcript or chat is a
@@ -1274,6 +1328,7 @@ table.days th .tag { display: flex; width: fit-content; margin: var(--s-1) auto 
   document.addEventListener("visibilitychange", poll);
 
   step(false);
+  if (localStorage.getItem(RT_KEY)) resume();
 })();
 </script>
 </body>
